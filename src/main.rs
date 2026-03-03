@@ -1,3 +1,4 @@
+use chrono::TimeZone;
 use chrono::{Datelike, Duration, NaiveDate, Weekday};
 use clap::{Args, Parser, Subcommand};
 use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderValue};
@@ -199,7 +200,15 @@ async fn announce_meeting() {
         }
     };
 
-    let time_tag = format!("{date_str}T07:00:00-08:00");
+    let naive_dt =
+        chrono::NaiveDateTime::parse_from_str(&format!("{date_str}T07:00:00"), "%Y-%m-%dT%H:%M:%S")
+            .expect("Failed to parse date");
+    let tz = chrono_tz::America::Los_Angeles;
+    let local_dt = tz
+        .from_local_datetime(&naive_dt)
+        .single()
+        .expect("Failed to convert to local time");
+    let time_tag = local_dt.format("%Y-%m-%dT07:00:00%:z").to_string();
     let message = format!(
         "@*T-cargo* Meeting will start in about 30 minutes at <time:{time_tag}>\nMeeting info: https://doc.crates.io/contrib/team.html#meetings\nAgenda: {publish_link}"
     );
