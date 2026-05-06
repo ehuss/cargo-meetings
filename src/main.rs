@@ -69,19 +69,26 @@ fn create_hackmd_client() -> reqwest::Client {
         .expect("Failed to build HTTP client")
 }
 
-fn note_title(next_week: bool) -> (String, String) {
+#[derive(Clone, Copy)]
+enum MeetingDate {
+    NextTuesday,
+    Today,
+    MostRecent,
+}
+
+fn note_title(which: MeetingDate) -> (String, String) {
     let today = chrono::Local::now().date_naive();
-    let when = if next_week {
-        get_next_tuesday(today)
-    } else {
-        today
+    let when = match which {
+        MeetingDate::NextTuesday => get_next_tuesday(today),
+        MeetingDate::Today => today,
+        MeetingDate::MostRecent => get_most_recent_tuesday(today),
     };
     let date_str = when.format("%Y-%m-%d").to_string();
     (format!("Cargo team meeting notes {date_str}"), date_str)
 }
 
 async fn new_meeting() {
-    let (title, date_str) = note_title(true);
+    let (title, date_str) = note_title(MeetingDate::NextTuesday);
 
     let body = json!({
         "parentFolderId": "a075b2d8-461a-4a76-b8c4-e3885bc59965",
@@ -143,6 +150,20 @@ fn get_next_tuesday(from_date: NaiveDate) -> NaiveDate {
     from_date + Duration::days(days_until_tuesday)
 }
 
+fn get_most_recent_tuesday(from_date: NaiveDate) -> NaiveDate {
+    let current_weekday = from_date.weekday();
+    let days_from_tuesday = match current_weekday {
+        Weekday::Tue => 0, // If today is Tuesday, assume this is after the meeting
+        Weekday::Wed => 1,
+        Weekday::Thu => 2,
+        Weekday::Fri => 3,
+        Weekday::Sat => 4,
+        Weekday::Sun => 5,
+        Weekday::Mon => 6,
+    };
+    from_date - Duration::days(days_from_tuesday)
+}
+
 async fn fetch_notes(client: &reqwest::Client) -> Vec<serde_json::Value> {
     let response = client
         .get("https://api.hackmd.io/v1/teams/rust-cargo-team/notes")
@@ -185,7 +206,7 @@ fn find_note_by_title<'a>(notes: &'a [serde_json::Value], title: &str) -> &'a se
 }
 
 async fn announce_meeting() {
-    let (title, date_str) = note_title(false);
+    let (title, date_str) = note_title(MeetingDate::Today);
 
     // Fetch notes and find today's
     println!("Fetching notes from HackMD...");
@@ -282,7 +303,7 @@ async fn save_notes(args: SaveNotesArgs) {
         }
     };
 
-    let (note_title, date_str) = note_title(false);
+    let (note_title, date_str) = note_title(MeetingDate::MostRecent);
 
     println!("Fetching notes from HackMD...");
     let client = create_hackmd_client();
