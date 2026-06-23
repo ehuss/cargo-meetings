@@ -230,8 +230,11 @@ async fn announce_meeting() {
         .single()
         .expect("Failed to convert to local time");
     let time_tag = local_dt.format("%Y-%m-%dT07:00:00%:z").to_string();
+    let now = chrono::Utc::now().with_timezone(&tz);
+    let minutes_until = (local_dt - now).num_minutes();
     let message = format!(
-        "@*T-cargo* Meeting will start in about 30 minutes at <time:{time_tag}>\nMeeting info: https://doc.crates.io/contrib/team.html#meetings\nAgenda: {publish_link}"
+        "@*T-cargo* Meeting will start in about {minutes_until} minutes at <time:{time_tag}>\n\
+         Meeting info: https://doc.crates.io/contrib/team.html#meetings\nAgenda: {publish_link}"
     );
 
     let zulip_login = match env::var("ZULIP_LOGIN") {
